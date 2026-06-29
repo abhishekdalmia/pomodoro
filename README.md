@@ -29,10 +29,10 @@ A configurable Pomodoro timer for Windows — built with **Tauri v2**, **React**
 |---|---|
 | Desktop runtime | [Tauri v2](https://tauri.app) (Rust) |
 | Frontend | React 18 + TypeScript |
+| Bundler / Dev server | [Vite](https://vite.dev) |
 | Styling | Tailwind CSS v3 |
 | State | Zustand (persisted to localStorage) |
-| Bundler | Vite |
-| Installer | NSIS (via `electron-builder`) |
+| Installer | NSIS (custom template, via Tauri bundler) |
 
 ---
 
