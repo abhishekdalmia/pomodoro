@@ -44,7 +44,8 @@
     "windows": {
       "wix": {},
       "nsis": {
-        "installMode": "perMachine"
+        "installMode": "perMachine",
+        "template": "./installer.nsi"
       }
     }
   }
