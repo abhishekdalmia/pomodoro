@@ -1,5 +1,7 @@
 # 🍅 Pomodoro
 
+> 🤖 Vibe coded with AI assistance
+
 A configurable Pomodoro timer for Windows — built with **Tauri v2**, **React**, **TypeScript**, and **Tailwind CSS**.
 
 ![App screenshot](docs/screenshot.png)
