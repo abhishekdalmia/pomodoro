@@ -68,7 +68,7 @@ pub fn show_phase_notification<R: Runtime>(
         })
         .unwrap_or((500.0, 24.0));
 
-    WebviewWindowBuilder::new(&app, "notification", WebviewUrl::App("".into()))
+    WebviewWindowBuilder::new(&app, "notification", WebviewUrl::App("index.html".into()))
         .title("")
         .inner_size(460.0, 80.0)
         .position(x, y)

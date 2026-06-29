@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import TitleBar from "./components/TitleBar";
 import Timer from "./components/Timer";
@@ -6,14 +6,27 @@ import SessionDots from "./components/SessionDots";
 import Settings from "./components/Settings";
 import NotificationBanner from "./components/NotificationBanner";
 
-const WINDOW_LABEL = getCurrentWindow().label;
-
 export default function App() {
   const [showSettings, setShowSettings] = useState(false);
+  const [windowLabel, setWindowLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      setWindowLabel(getCurrentWindow().label);
+    } catch (e) {
+      console.error("Failed to get window label", e);
+      setWindowLabel("main"); // fallback
+    }
+  }, []);
 
   // Notification window: render only the banner
-  if (WINDOW_LABEL === "notification") {
+  if (windowLabel === "notification") {
     return <NotificationBanner />;
+  }
+
+  // Hide main UI until we know the window label
+  if (windowLabel === null) {
+    return null;
   }
 
   return (
