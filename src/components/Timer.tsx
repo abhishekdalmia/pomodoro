@@ -87,6 +87,7 @@ export default function Timer() {
 
   const handleProceed = async () => {
     completePhase();
+    start();
     await appWindow.setAlwaysOnTop(false).catch(() => {});
   };
 
