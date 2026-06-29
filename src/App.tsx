@@ -1,11 +1,20 @@
 import { useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import TitleBar from "./components/TitleBar";
 import Timer from "./components/Timer";
 import SessionDots from "./components/SessionDots";
 import Settings from "./components/Settings";
+import NotificationBanner from "./components/NotificationBanner";
+
+const WINDOW_LABEL = getCurrentWindow().label;
 
 export default function App() {
   const [showSettings, setShowSettings] = useState(false);
+
+  // Notification window: render only the banner
+  if (WINDOW_LABEL === "notification") {
+    return <NotificationBanner />;
+  }
 
   return (
     <div className="flex flex-col h-screen w-screen bg-gradient-to-b from-bg-primary to-bg-secondary overflow-hidden">

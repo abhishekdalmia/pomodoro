@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTimerStore, DEFAULT_SETTINGS, TimerSettings } from "../store/timerStore";
+
 import ResetConfirmModal from "./ResetConfirmModal";
 
 interface Props {
@@ -99,24 +100,6 @@ export default function Settings({ onClose }: Props) {
               {([
                 ["autoStartBreaks", "Auto-start Breaks"],
                 ["autoStartWork", "Auto-start Work"],
-              ] as [keyof TimerSettings, string][]).map(([key, label]) => (
-                <div key={key} className="flex items-center justify-between">
-                  <span className="text-[13px] text-slate-300">{label}</span>
-                  <Toggle checked={local[key] as boolean} onChange={() => set(key, !local[key])} />
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Notifications */}
-          <section>
-            <h3 className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-3">
-              Notifications &amp; Sound
-            </h3>
-            <div className="space-y-3">
-              {([
-                ["notificationsEnabled", "Desktop Notifications"],
-                ["soundEnabled", "Sound"],
               ] as [keyof TimerSettings, string][]).map(([key, label]) => (
                 <div key={key} className="flex items-center justify-between">
                   <span className="text-[13px] text-slate-300">{label}</span>

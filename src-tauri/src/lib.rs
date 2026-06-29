@@ -1,3 +1,4 @@
+use std::sync::Mutex;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -8,12 +9,17 @@ mod commands;
 
 pub fn run() {
     tauri::Builder::default()
+        .manage(commands::NotificationState(Mutex::new(None)))
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_shell::init())
         .invoke_handler(tauri::generate_handler![
             commands::get_version,
             commands::update_tray_tooltip,
+            commands::get_notification_data,
+            commands::show_phase_notification,
+            commands::snooze_timer,
+            commands::proceed_to_break,
         ])
         .setup(|app| {
             setup_tray(app)?;
@@ -21,9 +27,11 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                // Hide to tray instead of quitting
-                api.prevent_close();
-                window.hide().unwrap();
+                if window.label() == "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+                // notification window: just close normally
             }
         })
         .run(tauri::generate_context!())

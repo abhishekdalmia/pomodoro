@@ -1,6 +1,6 @@
 import { useEffect, useRef, useCallback } from "react";
-import { sendNotification } from "@tauri-apps/plugin-notification";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { useTimerStore, Phase, phaseDuration } from "../store/timerStore";
 
 export const PHASE_LABELS: Record<Phase, string> = {
@@ -25,28 +25,6 @@ function fmt(s: number) {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
-function playBeep(freq: number, dur: number, vol: number) {
-  try {
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.frequency.value = freq;
-    osc.type = "sine";
-    gain.gain.setValueAtTime(vol, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-    osc.start();
-    osc.stop(ctx.currentTime + dur);
-  } catch { /* noop */ }
-}
-
-function playDone() {
-  playBeep(660, 0.2, 0.3);
-  setTimeout(() => playBeep(880, 0.2, 0.3), 220);
-  setTimeout(() => playBeep(1100, 0.3, 0.4), 440);
-}
-
 const RING = 200;
 const STROKE = 10;
 const R = (RING - STROKE * 2) / 2;
@@ -55,7 +33,7 @@ const CIRC = 2 * Math.PI * R;
 export default function Timer() {
   const {
     phase, secondsLeft, isRunning, settings,
-    tick, start, pause, reset, skipPhase, completePhase, setPhase,
+    tick, start, pause, reset, skipPhase, completePhase, setPhase, snoozeTimer,
   } = useTimerStore();
 
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -83,22 +61,39 @@ export default function Timer() {
     return () => { if (tickRef.current) clearInterval(tickRef.current); };
   }, [isRunning, tick]);
 
-  // Phase completion
+  // Phase completion → show banner, pause timer, wait for user action
   useEffect(() => {
     if (secondsLeft === 0 && isRunning && !doneRef.current) {
       doneRef.current = true;
-      if (settings.soundEnabled) playDone();
-      if (settings.notificationsEnabled) {
-        sendNotification({
-          title: `${PHASE_LABELS[phase]} complete!`,
-          body: `Time for ${NEXT_PHASE_LABEL[phase]}`,
-        }).catch(() => {});
-      }
-      completePhase();
-      setTimeout(() => { doneRef.current = false; }, 500);
+      pause();
+      invoke("show_phase_notification", {
+        phase,
+        label: PHASE_LABELS[phase],
+        nextLabel: NEXT_PHASE_LABEL[phase],
+      }).catch(console.error);
+      setTimeout(() => { doneRef.current = false; }, 600);
     }
     if (secondsLeft > 0) doneRef.current = false;
-  }, [secondsLeft, isRunning, phase, settings, completePhase]);
+  }, [secondsLeft, isRunning, phase, pause]);
+
+  // Listen for snooze / proceed events emitted by Rust after user acts on banner
+  useEffect(() => {
+    let unlistenSnooze: (() => void) | undefined;
+    let unlistenProceed: (() => void) | undefined;
+
+    listen<number>("snooze", (event) => {
+      snoozeTimer(event.payload);
+    }).then((fn) => { unlistenSnooze = fn; });
+
+    listen("proceed-break", () => {
+      completePhase();
+    }).then((fn) => { unlistenProceed = fn; });
+
+    return () => {
+      unlistenSnooze?.();
+      unlistenProceed?.();
+    };
+  }, [snoozeTimer, completePhase]);
 
   const toggle = useCallback(() => (isRunning ? pause() : start()), [isRunning, start, pause]);
 

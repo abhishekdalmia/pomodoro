@@ -10,8 +10,6 @@ export interface TimerSettings {
   longBreakInterval: number;  // pomodoros before long break
   autoStartBreaks: boolean;
   autoStartWork: boolean;
-  soundEnabled: boolean;
-  notificationsEnabled: boolean;
 }
 
 export const DEFAULT_SETTINGS: TimerSettings = {
@@ -21,8 +19,6 @@ export const DEFAULT_SETTINGS: TimerSettings = {
   longBreakInterval: 4,
   autoStartBreaks: false,
   autoStartWork: false,
-  soundEnabled: true,
-  notificationsEnabled: true,
 };
 
 interface TimerState {
@@ -40,6 +36,7 @@ interface TimerState {
   reset: () => void;
   skipPhase: () => void;
   completePhase: () => void;
+  snoozeTimer: (minutes: number) => void;
   resetProgress: () => void;
 }
 
@@ -98,9 +95,6 @@ export const useTimerStore = create<TimerState>()(
         set({ phase: next, secondsLeft: phaseDuration(next, settings), isRunning: false, pomodorosCompleted: newCount });
       },
 
-      resetProgress: () =>
-        set({ pomodorosCompleted: 0 }),
-
       completePhase: () => {
         const { phase, pomodorosCompleted, settings } = get();
         const newCount = phase === "work" ? pomodorosCompleted + 1 : pomodorosCompleted;
@@ -108,6 +102,12 @@ export const useTimerStore = create<TimerState>()(
         const autoStart = next === "work" ? settings.autoStartWork : settings.autoStartBreaks;
         set({ phase: next, secondsLeft: phaseDuration(next, settings), isRunning: autoStart, pomodorosCompleted: newCount });
       },
+
+      snoozeTimer: (minutes: number) =>
+        set({ secondsLeft: minutes * 60, isRunning: true }),
+
+      resetProgress: () =>
+        set({ pomodorosCompleted: 0 }),
     }),
     {
       name: "pomodoro-settings",
