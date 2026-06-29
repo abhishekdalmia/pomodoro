@@ -70,14 +70,13 @@ pub fn show_phase_notification<R: Runtime>(
 
     WebviewWindowBuilder::new(&app, "notification", WebviewUrl::App("".into()))
         .title("")
-        .inner_size(460.0, 114.0)
+        .inner_size(460.0, 80.0)
         .position(x, y)
         .decorations(false)
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
-        .transparent(true)
         .build()
         .map_err(|e| e.to_string())?;
 

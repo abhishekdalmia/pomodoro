@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 const SNOOZE_MINUTES = 5;
@@ -24,26 +24,16 @@ export default function NotificationBanner() {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const dismissedRef = useRef(false);
 
-  // Make window background transparent so rounded corners show
-  useLayoutEffect(() => {
-    document.documentElement.style.background = "transparent";
-    document.body.style.background = "transparent";
-    const root = document.getElementById("root");
-    if (root) root.style.background = "transparent";
-  }, []);
-
-  // Load notification data from Rust state
   useEffect(() => {
-    invoke<[string, string, string]>("get_notification_data").then(
-      ([p, l, nl]) => {
+    invoke<[string, string, string]>("get_notification_data")
+      .then(([p, l, nl]) => {
         setPhase(p);
         setLabel(l);
         setNextLabel(nl);
-      }
-    );
+      })
+      .catch(console.error);
   }, []);
 
-  // Auto-dismiss countdown
   useEffect(() => {
     intervalRef.current = setInterval(() => {
       setCountdown((c) => {
@@ -76,51 +66,96 @@ export default function NotificationBanner() {
   };
 
   const progress = (countdown / AUTO_DISMISS_SEC) * 100;
-  const icon = PHASE_ICONS[phase] ?? "🍅";
-  const action = NEXT_ACTION[phase] ?? "Start Break";
+  const icon = PHASE_ICONS[phase] || "🍅";
+  const action = NEXT_ACTION[phase] || "Start Break";
+  const displayLabel = label || "Phase complete!";
+  const displayNext = nextLabel ? `Time for ${nextLabel}` : "";
 
   return (
     <div
-      style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
-      className="h-screen flex flex-col rounded-xl overflow-hidden shadow-2xl border border-white/10 bg-[#1c2a45]/95 backdrop-blur-md"
+      style={{
+        height: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        background: "#1c2a45",
+        fontFamily: "system-ui, -apple-system, sans-serif",
+        overflow: "hidden",
+        userSelect: "none",
+        WebkitAppRegion: "drag",
+      } as React.CSSProperties}
     >
       {/* Countdown bar */}
-      <div className="h-[3px] bg-white/10 flex-shrink-0">
+      <div style={{ height: 3, background: "#2a3a5c", flexShrink: 0 }}>
         <div
-          className="h-full bg-[#e05252] transition-all duration-1000 ease-linear"
-          style={{ width: `${progress}%` }}
+          style={{
+            height: "100%",
+            width: `${progress}%`,
+            background: "#e05252",
+            transition: "width 1s linear",
+          }}
         />
       </div>
 
-      {/* Content */}
+      {/* Content row */}
       <div
-        style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
-        className="flex-1 flex items-center gap-3 px-4"
+        style={{
+          flex: 1,
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          padding: "0 14px",
+          WebkitAppRegion: "no-drag",
+        } as React.CSSProperties}
       >
-        <span className="text-2xl flex-shrink-0">{icon}</span>
+        <span style={{ fontSize: 22, flexShrink: 0, lineHeight: 1 }}>{icon}</span>
 
-        <div className="flex-1 min-w-0">
-          <p className="text-[13px] font-bold text-slate-100 leading-tight truncate">
-            {label || "Phase complete!"}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#e0e8ff", lineHeight: "1.2", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {displayLabel}
           </p>
-          <p className="text-[11px] text-slate-400 truncate">
-            {nextLabel ? `Time for ${nextLabel}` : ""}
+          <p style={{ margin: 0, marginTop: 1, fontSize: 11, color: "#64748b", lineHeight: "1.2" }}>
+            {displayNext}
             {countdown > 0 && (
-              <span className="ml-1 text-slate-600">· {countdown}s</span>
+              <span style={{ color: "#3d4f6e", marginLeft: 6 }}>· {countdown}s</span>
             )}
           </p>
         </div>
 
-        <div className="flex gap-2 flex-shrink-0">
+        <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
           <button
             onClick={handleSnooze}
-            className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[12px] text-slate-300 hover:bg-white/10 hover:text-white transition-all active:scale-95"
+            style={{
+              padding: "5px 10px",
+              borderRadius: 7,
+              background: "#243250",
+              border: "1px solid #2e4070",
+              color: "#94a3b8",
+              fontSize: 12,
+              cursor: "pointer",
+              fontFamily: "inherit",
+              transition: "all 0.15s",
+            }}
+            onMouseEnter={(e) => { (e.target as HTMLButtonElement).style.background = "#2d3f65"; }}
+            onMouseLeave={(e) => { (e.target as HTMLButtonElement).style.background = "#243250"; }}
           >
             +{SNOOZE_MINUTES}m snooze
           </button>
           <button
             onClick={handleProceed}
-            className="px-3 py-1.5 rounded-lg bg-[#e05252] text-white text-[12px] font-semibold hover:brightness-110 transition-all active:scale-95"
+            style={{
+              padding: "5px 12px",
+              borderRadius: 7,
+              background: "#e05252",
+              border: "none",
+              color: "#fff",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+              fontFamily: "inherit",
+              transition: "all 0.15s",
+            }}
+            onMouseEnter={(e) => { (e.target as HTMLButtonElement).style.background = "#ea6060"; }}
+            onMouseLeave={(e) => { (e.target as HTMLButtonElement).style.background = "#e05252"; }}
           >
             {action} →
           </button>
