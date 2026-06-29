@@ -1,6 +1,6 @@
 import { useEffect, useRef, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useTimerStore, Phase, phaseDuration } from "../store/timerStore";
 
 export const PHASE_LABELS: Record<Phase, string> = {
@@ -38,6 +38,7 @@ export default function Timer() {
 
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const doneRef = useRef(false);
+  const appWindow = getCurrentWindow();
 
   const total = phaseDuration(phase, settings);
   const progress = secondsLeft / total;
@@ -61,41 +62,33 @@ export default function Timer() {
     return () => { if (tickRef.current) clearInterval(tickRef.current); };
   }, [isRunning, tick]);
 
-  // Phase completion → show banner, pause timer, wait for user action
+  // Phase completion → bring main window to front
   useEffect(() => {
     if (secondsLeft === 0 && isRunning && !doneRef.current) {
       doneRef.current = true;
       pause();
-      invoke("show_phase_notification", {
-        phase,
-        label: PHASE_LABELS[phase],
-        nextLabel: NEXT_PHASE_LABEL[phase],
-      }).catch(console.error);
+      
+      // Pop the main window up
+      appWindow.show().catch(() => {});
+      appWindow.setFocus().catch(() => {});
+      appWindow.setAlwaysOnTop(true).catch(() => {});
+      
       setTimeout(() => { doneRef.current = false; }, 600);
     }
     if (secondsLeft > 0) doneRef.current = false;
-  }, [secondsLeft, isRunning, phase, pause]);
-
-  // Listen for snooze / proceed events emitted by Rust after user acts on banner
-  useEffect(() => {
-    let unlistenSnooze: (() => void) | undefined;
-    let unlistenProceed: (() => void) | undefined;
-
-    listen<number>("snooze", (event) => {
-      snoozeTimer(event.payload);
-    }).then((fn) => { unlistenSnooze = fn; });
-
-    listen("proceed-break", () => {
-      completePhase();
-    }).then((fn) => { unlistenProceed = fn; });
-
-    return () => {
-      unlistenSnooze?.();
-      unlistenProceed?.();
-    };
-  }, [snoozeTimer, completePhase]);
+  }, [secondsLeft, isRunning, pause, appWindow]);
 
   const toggle = useCallback(() => (isRunning ? pause() : start()), [isRunning, start, pause]);
+
+  const handleSnooze = async () => {
+    snoozeTimer(5);
+    await appWindow.setAlwaysOnTop(false).catch(() => {});
+  };
+
+  const handleProceed = async () => {
+    completePhase();
+    await appWindow.setAlwaysOnTop(false).catch(() => {});
+  };
 
   return (
     <div className="flex flex-col items-center gap-5 w-full">
@@ -162,31 +155,54 @@ export default function Timer() {
       </div>
 
       {/* Controls */}
-      <div className="flex items-center gap-4">
-        <button
-          onClick={reset}
-          className="w-10 h-10 rounded-full border border-border bg-bg-secondary text-slate-400 hover:bg-bg-tertiary hover:text-slate-100 transition-all text-lg flex items-center justify-center"
-          aria-label="Reset"
-          title="Reset"
-        >
-          ↺
-        </button>
-        <button
-          onClick={toggle}
-          style={{ backgroundColor: color, borderColor: color, boxShadow: `0 4px 20px ${color}55` }}
-          className="px-10 py-3 rounded-full text-white font-bold text-[15px] border-2 hover:brightness-110 hover:-translate-y-0.5 active:translate-y-0 transition-all min-w-[140px]"
-        >
-          {isRunning ? "⏸ Pause" : "▶ Start"}
-        </button>
-        <button
-          onClick={skipPhase}
-          className="w-10 h-10 rounded-full border border-border bg-bg-secondary text-slate-400 hover:bg-bg-tertiary hover:text-slate-100 transition-all text-lg flex items-center justify-center"
-          aria-label="Skip"
-          title="Skip phase"
-        >
-          ⏭
-        </button>
-      </div>
+      {secondsLeft === 0 ? (
+        <div className="flex flex-col items-center gap-3 w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div className="text-center mb-1">
+            <p className="text-[15px] font-bold text-white">Phase Complete!</p>
+          </div>
+          <div className="flex gap-3 w-full max-w-[280px]">
+            <button
+              onClick={handleSnooze}
+              className="flex-1 py-2.5 rounded-xl bg-bg-tertiary border border-border text-slate-300 text-[13px] font-medium hover:bg-white/10 hover:text-white transition-all"
+            >
+              +5m Snooze
+            </button>
+            <button
+              onClick={handleProceed}
+              style={{ backgroundColor: PHASE_COLORS[phase === 'work' ? 'shortBreak' : 'work'] }}
+              className="flex-1 py-2.5 rounded-xl text-white text-[13px] font-bold shadow-lg hover:brightness-110 transition-all"
+            >
+              {NEXT_PHASE_LABEL[phase]} →
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center gap-4">
+          <button
+            onClick={reset}
+            className="w-10 h-10 rounded-full border border-border bg-bg-secondary text-slate-400 hover:bg-bg-tertiary hover:text-slate-100 transition-all text-lg flex items-center justify-center"
+            aria-label="Reset"
+            title="Reset"
+          >
+            ↺
+          </button>
+          <button
+            onClick={toggle}
+            style={{ backgroundColor: color, borderColor: color, boxShadow: `0 4px 20px ${color}55` }}
+            className="px-10 py-3 rounded-full text-white font-bold text-[15px] border-2 hover:brightness-110 hover:-translate-y-0.5 active:translate-y-0 transition-all min-w-[140px]"
+          >
+            {isRunning ? "⏸ Pause" : "▶ Start"}
+          </button>
+          <button
+            onClick={skipPhase}
+            className="w-10 h-10 rounded-full border border-border bg-bg-secondary text-slate-400 hover:bg-bg-tertiary hover:text-slate-100 transition-all text-lg flex items-center justify-center"
+            aria-label="Skip"
+            title="Skip phase"
+          >
+            ⏭
+          </button>
+        </div>
+      )}
     </div>
   );
 }
