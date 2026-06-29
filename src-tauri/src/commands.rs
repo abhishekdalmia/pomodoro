@@ -68,7 +68,7 @@ pub fn show_phase_notification<R: Runtime>(
         })
         .unwrap_or((500.0, 24.0));
 
-    WebviewWindowBuilder::new(&app, "notification", WebviewUrl::App("index.html".into()))
+    let window = WebviewWindowBuilder::new(&app, "notification", WebviewUrl::App("notification.html".into()))
         .title("")
         .inner_size(460.0, 80.0)
         .position(x, y)
@@ -79,6 +79,9 @@ pub fn show_phase_notification<R: Runtime>(
         .focused(false)
         .build()
         .map_err(|e| e.to_string())?;
+
+    #[cfg(debug_assertions)]
+    window.open_devtools();
 
     Ok(())
 }
